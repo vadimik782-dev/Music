@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#7c3aed">
+<title>My Music</title>
+<style>
+  :root { --main: #7c3aed; --bg-overlay: 0.3; --bg-blur: 0px; --bg-image: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; min-height: 100vh; color: #fff; background: #111; position: relative; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; background-image: var(--bg-image); background-size: cover; background-position: center; filter: blur(var(--bg-blur)); transform: scale(1.05); z-index: -2; }
+  body::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0, var(--bg-overlay)); z-index: -1; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: rgba(0,0,0,0.4); backdrop-filter: blur(10px); border-bottom: 2px solid var(--main); }
+  header h1 { font-size: 20px; }
+  main { max-width: 500px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .cover { width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; background: var(--main); display: flex; align-items: center; justify-content: center; font-size: 80px; box-shadow: 0 0 40px var(--main); transition: transform 0.3s; }
+  .cover.playing { animation: spin 8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .track-info { text-align: center; font-size: 18px; font-weight: 600; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 12px; }
+  .controls { display: flex; justify-content: center; gap: 20px; }
+  .controls button { width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--main); color: white; font-size: 26px; cursor: pointer; transition: transform 0.15s; }
+  .controls button:hover { transform: scale(1.1); }
+  #playBtn { width: 80px; height: 80px; font-size: 34px; }
+  .progress-wrap, .volume-wrap { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--main); }
+  .volume-wrap { max-width: 320px; margin: 0 auto; }
+  .file-btn { display: block; text-align: center; padding: 12px; background: var(--main); border-radius: 12px; cursor: pointer; font-weight: 600; }
+  #playlist { list-style: none; max-height: 300px; overflow-y: auto; background: rgba(0,0,0,0.3); border-radius: 12px; padding: 8px; }
+  #playlist li { padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #playlist li:hover { background: rgba(255,255,255,0.08); }
+  #playlist li.active { background: var(--main); font-weight: 600; }
+  .settings-panel { position: fixed; top: 0; right: -380px; width: 340px; height: 100vh; background: #1a1a1a; padding: 24px; display: flex; flex-direction: column; gap: 16px; transition: right 0.3s; z-index: 100; overflow-y: auto; box-shadow: -10px 0 30px rgba(0,0,0,0.5); }
+  .settings-panel.open { right: 0; }
+  .settings-panel h2 { color: var(--main); }
+  .settings-panel label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .settings-panel input[type=color] { height: 45px; border: none; border-radius: 8px; }
+  .settings-panel button { padding: 12px; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; background: var(--main); color: #fff; }
+  #resetBtn { background: #444; }
+</style>
+</head>
+<body>
+<header><h1>🎵 My Music</h1><button id="settingsBtn">⚙️</button></header>
+<main>
+  <div class="cover" id="cover">🎧</div>
+  <div class="track-info"><div id="trackName">Ничего не играет</div></div>
+  <div class="controls"><button id="prevBtn">⏮</button><button id="playBtn">▶</button><button id="nextBtn">⏭</button></div>
+  <div class="progress-wrap"><span id="curTime">0:00</span><input type="range" id="progress" min="0" max="100" value="0"><span id="durTime">0:00</span></div>
+  <div class="volume-wrap">🔊 <input type="range" id="volume" min="0" max="1" step="0.01" value="1"></div>
+  <label class="file-btn">📂 Добавить треки <input type="file" id="fileInput" accept="audio/*" multiple hidden></label>
+  <ul id="playlist"></ul>
+</main>
+<div class="settings-panel" id="settingsPanel">
+  <h2>Настройки</h2>
+  <label>Основной цвет<input type="color" id="colorPicker" value="#7c3aed"></label>
+  <label>Фон (фото)<input type="file" id="bgInput" accept="image/*"></label>
+  <label>Затемнение фона<input type="range" id="overlay" min="0" max="0.9" step="0.05" value="0.3"></label>
+  <label>Размытие фона<input type="range" id="blur" min="0" max="20" step="1" value="0"></label>
+  <button id="resetBtn">Сбросить</button><button id="closeSettings">Закрыть</button>
+</div>
+<audio id="audio"></audio>
+<script>
+const audio=document.getElementById('audio'),playBtn=document.getElementById('playBtn'),prevBtn=document.getElementById('prevBtn'),nextBtn=document.getElementById('nextBtn'),fileInput=document.getElementById('fileInput'),playlistEl=document.getElementById('playlist'),trackName=document.getElementById('trackName'),progress=document.getElementById('progress'),curTime=document.getElementById('curTime'),durTime=document.getElementById('durTime'),volume=document.getElementById('volume'),cover=document.getElementById('cover');
+let tracks=[],currentIndex=-1;
+fileInput.addEventListener('change',e=>{Array.from(e.target.files).forEach(file=>{tracks.push({name:file.name.replace(/\.[^.]+$/,''),url:URL.createObjectURL(file)})});renderPlaylist()});
+function renderPlaylist(){playlistEl.innerHTML='';tracks.forEach((t,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'. '+t.name;if(i===currentIndex)li.classList.add('active');li.onclick=()=>playTrack(i);playlistEl.appendChild(li)})}
+function playTrack(i){if(!tracks[i])return;currentIndex=i;audio.src=tracks[i].url;audio.play();trackName.textContent=tracks[i].name;renderPlaylist()}
+playBtn.onclick=()=>{if(currentIndex===-1&&tracks.length)return playTrack(0);audio.paused?audio.play():audio.pause()};
+audio.onplay=()=>{playBtn.textContent='⏸';cover.classList.add('playing')};audio.onpause=()=>{playBtn.textContent='▶';cover.classList.remove('playing')};
+prevBtn.onclick=()=>{if(tracks.length)playTrack((currentIndex-1+tracks.length)%tracks.length)};nextBtn.onclick=()=>{if(tracks.length)playTrack((currentIndex+1)%tracks.length)};audio.onended=nextBtn.onclick;
+audio.ontimeupdate=()=>{if(audio.duration){progress.value=(audio.currentTime/audio.duration)*100;curTime.textContent=fmt(audio.currentTime);durTime.textContent=fmt(audio.duration)}};
+progress.oninput=()=>{if(audio.duration)audio.currentTime=(progress.value/100)*audio.duration};volume.oninput=()=>audio.volume=volume.value;
+function fmt(s){const m=Math.floor(s/60),sec=Math.floor(s%60).toString().padStart(2,'0');return `${m}:${sec}`}
+const settingsBtn=document.getElementById('settingsBtn'),settingsPanel=document.getElementById('settingsPanel'),closeSettings=document.getElementById('closeSettings'),colorPicker=document.getElementById('colorPicker'),bgInput=document.getElementById('bgInput'),overlay=document.getElementById('overlay'),blur=document.getElementById('blur'),resetBtn=document.getElementById('resetBtn'),root=document.documentElement;
+settingsBtn.onclick=()=>settingsPanel.classList.add('open');closeSettings.onclick=()=>settingsPanel.classList.remove('open');
+function saveSettings(){localStorage.setItem('mp_settings',JSON.stringify({color:colorPicker.value,bg:localStorage.getItem('mp_bg')||'',overlay:overlay.value,blur:blur.value}))}
+colorPicker.oninput=()=>{root.style.setProperty('--main',colorPicker.value);saveSettings()};
+bgInput.onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=ev=>{localStorage.setItem('mp_bg',ev.target.result);root.style.setProperty('--bg-image',`url(${ev.target.result})`);saveSettings()};reader.readAsDataURL(file)};
+overlay.oninput=()=>{root.style.setProperty('--bg-overlay',overlay.value);saveSettings()};blur.oninput=()=>{root.style.setProperty('--bg-blur',blur.value+'px');saveSettings()};
+resetBtn.onclick=()=>{localStorage.clear();location.reload()};
+(function loadSettings(){const saved=JSON.parse(localStorage.getItem('mp_settings')||'{}'),savedBg=localStorage.getItem('mp_bg');if(saved.color){colorPicker.value=saved.color;root.style.setProperty('--main',saved.color)}if(savedBg)root.style.setProperty('--bg-image',`url(${savedBg})`);if(saved.overlay){overlay.value=saved.overlay;root.style.setProperty('--bg-overlay',saved.overlay)}if(saved.blur){blur.value=saved.blur;root.style.setProperty('--bg-blur',blur.value+'px')}})();
+</script>
+</body>
+  </html>
