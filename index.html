@@ -1,165 +1,66 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#7c3aed">
-<title>My Music</title>
-<style>
-  :root { --main: #7c3aed; --bg-overlay: 0.5; --bg-blur: 0px; --bg-image: none; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: system-ui, sans-serif; min-height: 100vh; color: #fff; background: #111; position: relative; overflow-x: hidden; }
-  body::before { content: ""; position: fixed; inset: 0; background-image: var(--bg-image); background-size: cover; background-position: center; filter: blur(var(--bg-blur)); transform: scale(1.05); z-index: -2; }
-  body::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0, var(--bg-overlay)); z-index: -1; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); border-bottom: 2px solid var(--main); }
-  header h1 { font-size: 20px; }
-  main { max-width: 500px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
-  .cover { width: 220px; height: 220px; margin: 0 auto; border-radius: 50%; background: var(--main); display: flex; align-items: center; justify-content: center; font-size: 80px; box-shadow: 0 0 40px var(--main); transition: transform 0.3s; }
-  .cover.playing { animation: spin 8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .track-info { text-align: center; font-size: 18px; font-weight: 600; padding: 10px; background: rgba(0,0,0,0.6); border-radius: 12px; }
-  .controls { display: flex; justify-content: center; gap: 20px; }
-  .controls button { width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--main); color: white; font-size: 26px; cursor: pointer; }
-  #playBtn { width: 80px; height: 80px; font-size: 34px; }
-  .progress-wrap { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.5); padding: 8px; border-radius: 10px; }
-  input[type=range] { flex: 1; accent-color: var(--main); }
-  .file-btn { display: block; text-align: center; padding: 12px; background: var(--main); border-radius: 12px; cursor: pointer; font-weight: 600; }
-  #playlist { list-style: none; background: rgba(0,0,0,0.5); border-radius: 12px; padding: 8px; }
-  #playlist li { padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #playlist li.active { background: var(--main); font-weight: 600; }
-  .settings-panel { position: fixed; top: 0; right: -380px; width: 100%; max-width: 340px; height: 100vh; background: #1a1a1a; padding: 24px; display: flex; flex-direction: column; gap: 16px; transition: right 0.3s; z-index: 100; overflow-y: auto; }
-  .settings-panel.open { right: 0; }
-  .settings-panel label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-  .settings-panel input[type=color] { height: 45px; border: none; border-radius: 8px; }
-  .settings-panel button { padding: 12px; border: none; border-radius: 10px; font-weight: 600; background: var(--main); color: #fff; }
-  #resetBtn { background: #444; }
-</style>
-</head>
-<body>
-<header><h1>🎵 My Music</h1><button id="settingsBtn">⚙️</button></header>
-<main>
-  <div class="cover" id="cover">🎧</div>
-  <div class="track-info"><div id="trackName">Ничего не играет</div></div>
-  <div class="controls"><button id="prevBtn">⏮</button><button id="playBtn">▶</button><button id="nextBtn">⏭</button></div>
-  <div class="progress-wrap"><span id="curTime">0:00</span><input type="range" id="progress" min="0" max="100" value="0"><span id="durTime">0:00</span></div>
-  <label class="file-btn">📂 Добавить треки <input type="file" id="fileInput" accept="audio/*" multiple hidden></label>
-  <ul id="playlist"></ul>
-</main>
-<div class="settings-panel" id="settingsPanel">
-  <h2>Настройки</h2>
-  <label>Основной цвет<input type="color" id="colorPicker" value="#7c3aed"></label>
-  <label>Фон (фото)<input type="file" id="bgInput" accept="image/*"></label>
-  <label>Затемнение фона<input type="range" id="overlay" min="0" max="0.9" step="0.05" value="0.5"></label>
-  <label>Размытие фона<input type="range" id="blur" min="0" max="20" step="1" value="0"></label>
-  <button id="resetBtn">Сбросить</button><button id="closeSettings">Закрыть</button>
-</div>
-<audio id="audio"></audio>
-<script>
-const audio=document.getElementById('audio'), playBtn=document.getElementById('playBtn'), fileInput=document.getElementById('fileInput'), playlistEl=document.getElementById('playlist'), trackName=document.getElementById('trackName'), progress=document.getElementById('progress'), curTime=document.getElementById('curTime'), durTime=document.getElementById('durTime'), cover=document.getElementById('cover');
-let tracks=[], currentIndex=-1;
+name: Build APK
 
-fileInput.addEventListener('change', e => {
-  Array.from(e.target.files).forEach(file => {
-    tracks.push({name: file.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(file)});
-  });
-  renderPlaylist();
-});
+on:
+  push:
+  workflow_dispatch:
 
-function renderPlaylist() {
-  playlistEl.innerHTML = '';
-  tracks.forEach((t, i) => {
-    const li = document.createElement('li');
-    li.textContent = (i + 1) + '. ' + t.name;
-    if (i === currentIndex) li.classList.add('active');
-    li.onclick = () => playTrack(i);
-    playlistEl.appendChild(li);
-  });
-}
+permissions:
+  contents: write
 
-function playTrack(i) {
-  if (!tracks[i]) return;
-  currentIndex = i;
-  audio.src = tracks[i].url;
-  audio.load(); // Принудительно загружаем
-  audio.play().catch(err => alert('Ошибка воспроизведения. Попробуй другой файл (MP3).'));
-  trackName.textContent = tracks[i].name;
-  renderPlaylist();
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-playBtn.onclick = () => {
-  if (currentIndex === -1 && tracks.length) return playTrack(0);
-  if (audio.paused) {
-    audio.play().catch(() => alert('Нажми на трек в списке, чтобы он заиграл.'));
-  } else {
-    audio.pause();
-  }
-};
+      - name: Check for project.zip
+        run: |
+          if [ -f project.zip ]; then
+            echo "HAVE_ZIP=yes" >> "$GITHUB_ENV"
+          else
+            echo "Upload project.zip to the repository root and the build will start by itself."
+          fi
 
-audio.onplay = () => { playBtn.textContent = '⏸'; cover.classList.add('playing'); };
-audio.onpause = () => { playBtn.textContent = '▶'; cover.classList.remove('playing'); };
-audio.onended = () => { if (tracks.length) playTrack((currentIndex + 1) % tracks.length); };
+      - name: Unpack project
+        if: env.HAVE_ZIP == 'yes'
+        run: unzip -q project.zip -d build_app
 
-// Фикс длительности
-audio.onloadedmetadata = () => {
-  if (audio.duration && audio.duration !== Infinity) {
-    durTime.textContent = fmt(audio.duration);
-  }
-};
+      - uses: actions/setup-java@v4
+        if: env.HAVE_ZIP == 'yes'
+        with:
+          distribution: temurin
+          java-version: '17'
 
-audio.ontimeupdate = () => {
-  if (audio.duration && audio.duration !== Infinity) {
-    progress.value = (audio.currentTime / audio.duration) * 100;
-    curTime.textContent = fmt(audio.currentTime);
-  } else {
-    curTime.textContent = fmt(audio.currentTime); // Если длительность неизвестна, просто показываем сколько прошло
-  }
-};
+      - uses: android-actions/setup-android@v3
+        if: env.HAVE_ZIP == 'yes'
 
-progress.oninput = () => {
-  if (audio.duration && audio.duration !== Infinity) {
-    audio.currentTime = (progress.value / 100) * audio.duration;
-  }
-};
+      - name: Install Android platform
+        if: env.HAVE_ZIP == 'yes'
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-function fmt(s) {
-  if (isNaN(s)) return '0:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60).toString().padStart(2, '0');
-  return `${m}:${sec}`;
-}
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.HAVE_ZIP == 'yes'
+        with:
+          gradle-version: '8.9'
 
-// Настройки
-const settingsBtn=document.getElementById('settingsBtn'), settingsPanel=document.getElementById('settingsPanel'), closeSettings=document.getElementById('closeSettings'), colorPicker=document.getElementById('colorPicker'), bgInput=document.getElementById('bgInput'), overlay=document.getElementById('overlay'), blur=document.getElementById('blur'), resetBtn=document.getElementById('resetBtn'), root=document.documentElement;
+      - name: Build debug APK
+        if: env.HAVE_ZIP == 'yes'
+        working-directory: build_app
+        run: gradle assembleDebug --no-daemon
 
-settingsBtn.onclick = () => settingsPanel.classList.add('open');
-closeSettings.onclick = () => settingsPanel.classList.remove('open');
+      - name: Name the APK
+        if: env.HAVE_ZIP == 'yes'
+        run: cp build_app/app/build/outputs/apk/debug/app-debug.apk MyPlayer.apk
 
-function saveSettings() {
-  localStorage.setItem('mp_settings', JSON.stringify({color:colorPicker.value, overlay:overlay.value, blur:blur.value}));
-}
+      - uses: actions/upload-artifact@v4
+        if: env.HAVE_ZIP == 'yes'
+        with:
+          name: MyPlayer-apk
+          path: MyPlayer.apk
 
-colorPicker.oninput = () => { root.style.setProperty('--main', colorPicker.value); saveSettings(); };
-bgInput.onchange = e => {
-  const file = e.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    localStorage.setItem('mp_bg', ev.target.result);
-    root.style.setProperty('--bg-image', `url(${ev.target.result})`);
-  };
-  reader.readAsDataURL(file);
-};
-overlay.oninput = () => { root.style.setProperty('--bg-overlay', overlay.value); saveSettings(); };
-blur.oninput = () => { root.style.setProperty('--bg-blur', blur.value + 'px'); saveSettings(); };
-resetBtn.onclick = () => { localStorage.clear(); location.reload(); };
-
-(function loadSettings() {
-  const saved = JSON.parse(localStorage.getItem('mp_settings') || '{}');
-  const savedBg = localStorage.getItem('mp_bg');
-  if(saved.color) { colorPicker.value = saved.color; root.style.setProperty('--main', saved.color); }
-  if(savedBg) root.style.setProperty('--bg-image', `url(${savedBg})`);
-  if(saved.overlay) { overlay.value = saved.overlay; root.style.setProperty('--bg-overlay', saved.overlay); }
-  if(saved.blur) { blur.value = saved.blur; root.style.setProperty('--bg-blur', saved.blur + 'px'); }
-})();
-</script>
-</body>
-</html>
+      - uses: softprops/action-gh-release@v2
+        if: env.HAVE_ZIP == 'yes'
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: My Player build ${{ github.run_number }}
+          files: MyPlayer.apk
